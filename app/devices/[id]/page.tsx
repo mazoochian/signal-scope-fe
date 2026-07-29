@@ -6,7 +6,7 @@ import Link from 'next/link';
 import {
   ArrowLeft, Server, Router, Wifi, Shield, Activity,
   Cpu, HardDrive, Globe, Gauge, AlertTriangle, CheckCircle, XCircle, MinusCircle,
-  ExternalLink
+  ExternalLink, TerminalSquare
 } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { Panel } from '@/components/ui/panel';
@@ -156,6 +156,12 @@ export default function DeviceDetailPage() {
             </div>
           </div>
           <div className="flex gap-2">
+            <Link
+              href={`/devices/${device.id}/control`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90"
+            >
+              <TerminalSquare className="h-3.5 w-3.5" /> Device Control
+            </Link>
             <Link
               href={`/configuration?device=${device.id}`}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-panel px-3 text-xs hover:bg-elevated"
