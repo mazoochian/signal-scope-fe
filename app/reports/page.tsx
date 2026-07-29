@@ -267,7 +267,7 @@ export default function ReportsPage() {
   const [sendingDef, setSendingDef] = useState<ReportDef | null>(null);
   const [newRecipient, setNewRecipient] = useState('');
   const [telegramAvailable, setTelegramAvailable] = useState(false);
-  const slackAvailable = true;
+  const [slackAvailable, setSlackAvailable] = useState(false);
 
   // Edit modal
   const [editingDef, setEditingDef] = useState<ReportDef | null>(null);
@@ -300,12 +300,16 @@ export default function ReportsPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
 
   useEffect(() => {
-    fetch(`${API_URL}/api/oidc/providers`, { credentials: 'include' })
-      .then((r) => r.json())
-      .then((providers: { provider_type?: string; enabled?: boolean }[]) => {
-        setTelegramAvailable(providers.some((p) => p.provider_type === 'telegram' && p.enabled));
-      })
-      .catch(() => {});
+    // Telegram/Slack "available as a delivery target" reflects whether that
+    // integration is actually configured+enabled, not whether an unrelated
+    // OIDC login provider of the same name exists.
+    Promise.all([
+      apiCall('/integrations/telegram', 'GET').catch(() => null),
+      apiCall('/integrations/slack', 'GET').catch(() => null),
+    ]).then(([tg, sl]) => {
+      setTelegramAvailable(!!tg?.enabled);
+      setSlackAvailable(!!sl?.enabled);
+    });
     // load notification data upfront
     Promise.all([
       apiCall('/integrations/email/alert-settings', 'GET').catch(() => null),

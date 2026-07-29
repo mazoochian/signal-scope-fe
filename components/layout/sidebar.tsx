@@ -15,16 +15,19 @@ import {
   Cpu,
   Server,
   LogOut,
+  Radar,
+  Wifi,
+  Boxes,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getMe, logout } from "@/lib/auth-client";
 import type { UserDto } from "@/lib/auth-client";
+import { API_URL } from "@/lib/api";
 
 interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  badge?: string;
 }
 
 interface NavSection {
@@ -37,7 +40,7 @@ const nav: NavSection[] = [
     section: "Observe",
     items: [
       { href: "/",         label: "Overview",          icon: Activity },
-      { href: "/alerts",   label: "Alerts",            icon: BellRing, badge: "37" },
+      { href: "/alerts",   label: "Alerts",            icon: BellRing },
       { href: "/services", label: "Service Assurance", icon: ShieldCheck },
     ],
   },
@@ -45,7 +48,10 @@ const nav: NavSection[] = [
     section: "Network",
     items: [
       { href: "/devices",    label: "Devices",    icon: Server },
+      { href: "/discovery",  label: "Discovery",  icon: Radar },
       { href: "/interfaces", label: "Interfaces", icon: Waves },
+      { href: "/wireless",   label: "Wireless",   icon: Wifi },
+      { href: "/inventory",  label: "Inventory",  icon: Boxes },
       { href: "/telemetry",  label: "Telemetry",  icon: GitBranch },
     ],
   },
@@ -74,12 +80,24 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [me, setMe] = useState<UserDto | null>(null);
+  const [openAlerts, setOpenAlerts] = useState<number | null>(null);
 
   useEffect(() => {
     const refresh = () => getMe().then(setMe).catch(() => setMe(null));
     refresh();
     window.addEventListener('user-updated', refresh);
     return () => window.removeEventListener('user-updated', refresh);
+  }, []);
+
+  useEffect(() => {
+    const refresh = () =>
+      fetch(`${API_URL}/api/alerts/stats`, { credentials: 'include' })
+        .then((r) => r.json())
+        .then((d) => setOpenAlerts(d.open ?? 0))
+        .catch(() => {});
+    refresh();
+    const interval = setInterval(refresh, 30_000);
+    return () => clearInterval(interval);
   }, []);
 
   if (pathname === '/login') return null;
@@ -138,9 +156,9 @@ export function Sidebar() {
                         }`}
                       />
                       <span className="flex-1">{item.label}</span>
-                      {item.badge && (
+                      {item.href === "/alerts" && !!openAlerts && (
                         <span className="rounded-full bg-critical/15 px-1.5 py-0.5 text-[10px] font-semibold text-critical">
-                          {item.badge}
+                          {openAlerts}
                         </span>
                       )}
                     </Link>

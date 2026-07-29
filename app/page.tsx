@@ -45,6 +45,8 @@ interface WanData {
   stats: { label: string; value: string; color: string }[];
 }
 interface KpisData { stats: { label: string; value: string; delta: string; tone: "up" | "down" | "warn"; spark: number[] }[] }
+interface DeviceRow { id: number; role: string; icon: string }
+interface DevicesData { devices: DeviceRow[] }
 
 function DeviceTypeBox({ icon: Icon, n, l }: { icon: LucideIcon; n: number; l: string }) {
   return (
@@ -66,20 +68,25 @@ function Metric({ l, v }: { l: string; v: string }) {
 }
 
 export default async function OverviewPage() {
-  const [staticData, wanData, kpisData, hostData] = await Promise.all([
+  const [staticData, wanData, kpisData, hostData, devicesData] = await Promise.all([
     apiFetch<StaticData>("/overview"),
     apiFetch<WanData>("/simulation/wan"),
     apiFetch<KpisData>("/simulation/kpis"),
     apiFetch<HostMetrics>("/host-metrics"),
+    apiFetch<DevicesData>("/devices"),
   ]);
   const { alerts, sites, talkers, services, logs } = staticData;
+  const devices = devicesData.devices;
+  const routerCount  = devices.filter((d) => d.role.includes("router")).length;
+  const switchCount  = devices.filter((d) => d.role.includes("switch")).length;
+  const apCount      = devices.filter((d) => d.role === "wlc" || d.icon === "wifi").length;
 
   return (
     <>
       <TopBar title="Network Overview" />
       <PageHeader
         title="Network Overview"
-        subtitle="Real-time NOC view · 1,314 monitored devices · 6 sites · 4 collectors online"
+        subtitle={`Real-time NOC view · ${devices.length} monitored devices · ${sites.length} sites`}
         actions={
           <>
             <button className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-panel px-3 text-xs hover:bg-elevated">
@@ -183,9 +190,9 @@ export default async function OverviewPage() {
           >
             <ResourceLive initialData={hostData} />
             <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
-              <Link href="/devices"><DeviceTypeBox icon={Router} n={184} l="Routers" /></Link>
-              <Link href="/devices"><DeviceTypeBox icon={Server} n={612} l="Switches" /></Link>
-              <Link href="/devices"><DeviceTypeBox icon={Wifi}   n={518} l="APs" /></Link>
+              <Link href="/devices"><DeviceTypeBox icon={Router} n={routerCount} l="Routers" /></Link>
+              <Link href="/devices"><DeviceTypeBox icon={Server} n={switchCount} l="Switches" /></Link>
+              <Link href="/devices"><DeviceTypeBox icon={Wifi}   n={apCount}     l="APs" /></Link>
             </div>
           </Panel>
         </div>

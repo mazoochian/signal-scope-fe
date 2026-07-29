@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search, Zap, Loader2 } from 'lucide-react';
+import { Search, Loader2 } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
@@ -104,7 +104,7 @@ export default function InterfacesPage() {
       <TopBar title="Interfaces" />
       <PageHeader
         title="Interfaces"
-        subtitle="core-sw-01 · live SNMP polling (10s)"
+        subtitle={summary ? `Fleet-wide · ${summary.total} interfaces · ${summary.up} up · ${summary.throughput} aggregate throughput` : 'Loading…'}
       />
 
       <main className="flex-1 px-5 py-5">
@@ -181,7 +181,6 @@ export default function InterfacesPage() {
                   <span className="chip" style={{ paddingLeft: '0.5rem' }}><span className="status-dot text-warning" /> Warn / Saturated</span>
                   <span className="chip" style={{ paddingLeft: '0.5rem' }}><span className="status-dot text-critical" /> Error Down</span>
                   <span className="chip" style={{ paddingLeft: '0.5rem' }}><span className="status-dot text-muted-foreground" /> Admin Down</span>
-                  <span className="chip"><Zap className="h-3 w-3 text-warning" /> PoE 732 / 800 W</span>
                 </div>
               </Panel>
 

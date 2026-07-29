@@ -62,12 +62,16 @@ export default function InventoryPage() {
     ? (activeFilter ? data.assets.filter((a) => matchesFilter(a, activeFilter)) : data.assets)
     : [];
 
+  const subtitle = data
+    ? `${data.assets.length} assets · ${new Set(data.assets.map((a) => a.rack)).size} racks · ${new Set(data.assets.map((a) => a.site)).size} sites · lifecycle + warranty tracking`
+    : 'Loading…';
+
   return (
     <>
       <TopBar title="Inventory" />
       <PageHeader
         title="Inventory"
-        subtitle="1,314 assets · 184 racks · 6 sites · lifecycle + warranty tracking"
+        subtitle={subtitle}
       />
 
       <main className="flex-1 px-5 py-5">

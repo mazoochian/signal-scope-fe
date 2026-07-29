@@ -35,7 +35,7 @@ export default async function WirelessPage() {
       <TopBar title="Wireless" />
       <PageHeader
         title="Wireless"
-        subtitle="wlc-hq-01 · 518 APs · 7,214 active clients · 24 SSIDs"
+        subtitle={`${accessPoints.length} APs · ${summary.clients} active clients · ${ssidDistribution.length} SSIDs`}
       />
 
       <main className="flex-1 px-5 py-5">

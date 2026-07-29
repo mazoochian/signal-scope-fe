@@ -243,6 +243,8 @@ export default function AlertsPage() {
     setRunbookAlert(alert);
   };
 
+  const rootAlert = data?.alerts.find((a) => a.rc === 'ROOT' && !a.suppressed) ?? null;
+
   const subtitle = data
     ? `${data.open} open · ${data.acked} acknowledged · ${data.suppressed} suppressed · root-cause correlation engine: ACTIVE`
     : 'Loading…';
@@ -387,17 +389,21 @@ export default function AlertsPage() {
               </Panel>
 
               <div className="space-y-4">
-                <Panel title="Root Cause" subtitle="ALR-90213 · confidence 96%">
-                  <div className="rounded-md border border-critical/30 bg-critical/10 p-3">
-                    <div className="flex items-center gap-2 text-critical">
-                      <ShieldAlert className="h-4 w-4" />
-                      <span className="text-sm font-semibold">edge-rtr-nyc-01 unreachable</span>
+                <Panel title="Root Cause" subtitle={rootAlert ? `${rootAlert.id} · ${rootAlert.children} downstream` : 'No active root cause'}>
+                  {rootAlert ? (
+                    <div className="rounded-md border border-critical/30 bg-critical/10 p-3">
+                      <div className="flex items-center gap-2 text-critical">
+                        <ShieldAlert className="h-4 w-4" />
+                        <span className="text-sm font-semibold">{rootAlert.title}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-foreground/80">
+                        {rootAlert.device} · {rootAlert.children} dependent alarm{rootAlert.children === 1 ? '' : 's'} correlated to this event.
+                        Suppressing children is recommended until the root condition clears.
+                      </p>
                     </div>
-                    <p className="mt-1 text-[11px] text-foreground/80">
-                      Upstream BGP session loss has cascaded into 5 dependent alarms.
-                      Suppressing children is recommended until root condition clears.
-                    </p>
-                  </div>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">No unsuppressed root-cause alert right now.</p>
+                  )}
                   <ul className="mt-3 space-y-1.5 text-[11px]">
                     {(data?.rootCauseChain ?? []).map((x) => (
                       <li key={x} className="flex items-center gap-2">

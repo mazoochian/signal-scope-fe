@@ -79,12 +79,16 @@ export default function DevicesPage() {
 
   const TABS: DeviceTab[] = ['All Devices', 'Wireless', 'Inventory'];
 
+  const subtitle = devicesData
+    ? `${allDevices.length} monitored · ${allDevices.filter((d) => d.status === 'up').length} up · ${allDevices.filter((d) => d.status === 'warn').length} warning · ${allDevices.filter((d) => d.status === 'down').length} down`
+    : 'Loading…';
+
   return (
     <>
       <TopBar title="Devices" />
       <PageHeader
         title="Devices"
-        subtitle="1,314 monitored · 1,284 up · 23 warning · 7 down"
+        subtitle={subtitle}
         actions={
           <>
             <div className="relative">
