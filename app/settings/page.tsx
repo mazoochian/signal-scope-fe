@@ -384,7 +384,10 @@ export default function SettingsPage() {
     setOidcLoading(true);
     setOidcError(null);
     try {
-      const list = await apiCall('/oidc/providers', 'GET');
+      // Admin route: the plain `/oidc/providers` listing is now public and
+      // trimmed (no client secrets/bot tokens, see AUDIT-REPORT.md C2) — this
+      // settings form needs the full record to populate the edit dialog.
+      const list = await apiCall('/oidc/providers/admin', 'GET');
       setProviders(list ?? []);
       setOidcLoaded(true);
     } catch (e: any) {
