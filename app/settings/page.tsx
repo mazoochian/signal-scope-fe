@@ -6,236 +6,47 @@ import {
   Plus, Pencil, Trash2, X, Check, Loader2,
   ShieldPlus, ShieldMinus,
   KeyRound, Users, Lock, ServerCog, Webhook, Mail, Send,
-  Play, AlertCircle, CheckCircle2, Hash, ChevronRight,
+  Play, AlertCircle, CheckCircle2, Hash,
   UsersRound, UserMinus,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
-import { StatusPill } from '@/components/ui/status-pill';
-import { API_URL } from '@/lib/api';
 import { getMe } from '@/lib/auth-client';
 import type { OidcProviderDto, UserDto } from '@/lib/auth-client';
 import type { StatusKind } from '@/types';
+import {
+  Field, ComingSoon, OverviewRow, TabLink,
+} from '@/components/settings/shared';
+import { ProfileTab } from '@/components/settings/profile-tab';
+import { DiscoveryTab } from '@/components/settings/discovery-tab';
+import type {
+  Tab, GroupDto, GroupMemberDto, GroupForm, ProviderType, AccessGrant,
+  ProviderForm, UserForm, EmailIntegration, TelegramIntegration, SlackIntegration,
+  IntegrationKind,
+} from './types';
+import {
+  TABS, TAB_SUBTITLES, PROVIDER_TYPES, PROVIDER_HELP, GOOGLE_DISCOVERY, SLACK_DISCOVERY,
+  SECRET_SENTINEL, ROLES, RESOURCE_TYPES, PERMISSIONS, ROLE_COLOR,
+  apiCall, defaultProviderForm, defaultUserForm, defaultEmailForm, defaultTelegramForm,
+  defaultSlackForm, fileToBase64,
+} from './types';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-type Tab = 'overview' | 'profile' | 'oidc' | 'users' | 'collectors' | 'integrations' | 'discovery';
-
-interface GroupDto {
-  id: number; name: string; description: string | null; role: string; memberCount: number;
-}
-
-interface GroupMemberDto {
-  userId: number; email: string; firstName: string | null; lastName: string | null;
-}
-
-interface GroupForm {
-  name: string; description: string; role: string;
-}
-
-type ProviderType = 'google' | 'telegram' | 'slack' | 'oidc';
-
-interface AccessGrant {
-  id: number; resourceType: string; resourceId: string | null; permission: string;
-}
-
-interface ProviderForm {
-  name: string; providerType: ProviderType; isEnabled: boolean;
-  clientId: string; clientSecret: string; discoveryUrl: string;
-  authorizationEndpoint: string; tokenEndpoint: string; userinfoEndpoint: string;
-  scopes: string; botToken: string; botUsername: string; buttonText: string;
-}
-
-interface UserForm {
-  email: string; firstName: string; lastName: string;
-  role: string; password: string; isActive: boolean;
-}
-
-interface EmailIntegration {
-  enabled: boolean;
-  host: string;
-  port: string;
-  security: 'starttls' | 'ssl' | 'none';
-  username: string;
-  password: string;
-  fromName: string;
-  fromAddress: string;
-}
-
-interface TelegramIntegration {
-  enabled: boolean;
-  botToken: string;
-  defaultChatId: string;
-}
-
-interface SlackIntegration {
-  enabled: boolean;
-  botToken: string;
-  defaultChannel: string;
-}
-
-type IntegrationKind = 'email' | 'telegram' | 'slack';
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'overview',     label: 'Overview'     },
-  { key: 'profile',      label: 'Profile'      },
-  { key: 'oidc',         label: 'OIDC / SSO'   },
-  { key: 'users',        label: 'Users & Groups' },
-  { key: 'collectors',   label: 'Collectors'   },
-  { key: 'integrations', label: 'Integrations' },
-  { key: 'discovery',    label: 'Discovery'    },
-];
-
-const TAB_SUBTITLES: Record<Tab, string> = {
-  overview:     'Authentication, RBAC, collectors, integrations, audit',
-  profile:      'Your name, avatar, and security settings',
-  oidc:         'Configure identity providers for single sign-on',
-  users:        'Manage user accounts, groups, and access control',
-  collectors:   'Distributed polling agents and their health',
-  integrations: 'Notifications, webhooks, ITSM connections',
-  discovery:    'Network scanning, SNMP credentials, auto-discovery rules',
-};
-
-const PROVIDER_TYPES: { value: ProviderType; label: string }[] = [
-  { value: 'oidc',     label: 'Generic OIDC' },
-  { value: 'google',   label: 'Google' },
-  { value: 'slack',    label: 'Slack' },
-  { value: 'telegram', label: 'Telegram' },
-];
-
-const PROVIDER_HELP: Record<ProviderType, string> = {
-  oidc:     'Standard OIDC/OAuth2 provider (Authelia, Authentik, Keycloak, or any custom IdP). Enter a discovery URL or specify endpoints manually.',
-  google:   'Create OAuth 2.0 credentials in Google Cloud Console. Discovery URL is set automatically.',
-  slack:    'Create a Slack app with "Sign in with Slack" enabled in the OAuth & Permissions section. Discovery URL is set automatically.',
-  telegram: 'Create a bot via @BotFather. Use the bot token and bot username (without @).',
-};
-
-const GOOGLE_DISCOVERY = 'https://accounts.google.com/.well-known/openid-configuration';
-const SLACK_DISCOVERY  = 'https://slack.com/.well-known/openid-configuration';
-
-// The backend returns this literal string in place of any secret field
-// (SMTP password, bot tokens) that is currently set — never the real
-// plaintext value. See AUDIT-REPORT.md H4.
-const SECRET_SENTINEL = '********';
-
-const ROLES = ['superadmin', 'admin', 'operator', 'troubleshooter', 'viewer'] as const;
-const RESOURCE_TYPES = ['site', 'device', 'device_role', 'interface', 'all'] as const;
-const PERMISSIONS = ['read', 'write', 'admin'] as const;
-
-const ROLE_COLOR: Record<string, string> = {
-  superadmin:   'bg-critical/15 text-critical',
-  admin:        'bg-warning/15 text-warning',
-  operator:     'bg-primary/15 text-primary',
-  troubleshooter: 'bg-success/15 text-success',
-  viewer:       'bg-muted/40 text-muted-foreground',
-};
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-async function apiCall(path: string, method: string, body?: unknown) {
-  const res = await fetch(`${API_URL}/api${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    credentials: 'include',
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(e.message ?? `Request failed: ${res.status}`);
-  }
-  return res.json().catch(() => null);
-}
-
-function defaultProviderForm(): ProviderForm {
-  return {
-    name: '', providerType: 'oidc', isEnabled: true,
-    clientId: '', clientSecret: '', discoveryUrl: '',
-    authorizationEndpoint: '', tokenEndpoint: '', userinfoEndpoint: '',
-    scopes: 'openid email profile', botToken: '', botUsername: '',
-    buttonText: 'Sign in',
-  };
-}
-
-function defaultUserForm(): UserForm {
-  return { email: '', firstName: '', lastName: '', role: 'viewer', password: '', isActive: true };
-}
-
-function defaultEmailForm(): EmailIntegration {
-  return { enabled: false, host: '', port: '587', security: 'starttls', username: '', password: '', fromName: 'SignalScope NMS', fromAddress: '' };
-}
-function defaultTelegramForm(): TelegramIntegration {
-  return { enabled: false, botToken: '', defaultChatId: '' };
-}
-function defaultSlackForm(): SlackIntegration {
-  return { enabled: false, botToken: '', defaultChannel: '#noc-alerts' };
-}
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-24 text-center">
-      <div className="mb-3 text-3xl opacity-20">🔧</div>
-      <p className="text-sm font-medium">{title}</p>
-      <p className="mt-1 text-xs text-muted-foreground">Full management UI coming soon.</p>
-    </div>
-  );
-}
-
-interface OverviewRowProps { l: string; s: string; sub: string; icon: LucideIcon; kind: StatusKind; onDetail?: () => void; }
-
-function OverviewRow({ l, s, sub, icon: Icon, kind, onDetail }: OverviewRowProps) {
-  return (
-    <div className="mb-2 flex items-center justify-between rounded-md border border-border bg-elevated/40 p-2.5 last:mb-0">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <div className="grid h-7 w-7 place-items-center rounded-md bg-panel">
-          <Icon className="h-3.5 w-3.5 text-primary" />
-        </div>
-        <div className="min-w-0">
-          <div className="truncate text-xs font-medium">{l}</div>
-          <div className="truncate text-[10px] text-muted-foreground">{sub}</div>
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <StatusPill kind={kind}>{s}</StatusPill>
-        {onDetail && (
-          <button
-            onClick={onDetail}
-            title="Open settings"
-            className="grid h-6 w-6 place-items-center rounded text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
+// This file used to be 1,769 lines with everything in it (AUDIT-REPORT.md
+// L5). Shared types/constants/helpers now live in ./types.ts, and small
+// presentational pieces in components/settings/shared.tsx. Two genuinely
+// self-contained tabs (Profile, Discovery) were pulled out into their own
+// components. OIDC/Users/Groups/Integrations were deliberately LEFT HERE:
+// each has real write flows (create/edit/delete users, grant permissions,
+// store integration secrets) built on state and handlers that are heavily
+// interdependent (e.g. the Groups "add member" dropdown reads the Users
+// tab's `users` list) — splitting those safely means re-threading a lot of
+// prop plumbing with no automated test coverage and no way to click through
+// the result before a human can review it. Extracting the safe, mechanical
+// two-thirds now and flagging the higher-risk remainder for a follow-up
+// (ideally alongside adding component tests) is preferable to attempting
+// the risky part unattended overnight.
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -876,92 +687,18 @@ export default function SettingsPage() {
 
         {/* ── Profile ──────────────────────────────────────────────────────── */}
         {tab === 'profile' && (
-          <div className="mx-auto max-w-lg space-y-4">
-            {profileError && (
-              <div className="rounded-md bg-critical/10 px-3 py-2 text-xs text-critical">{profileError}</div>
-            )}
-            {profileLoading ? (
-              <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading…
-              </div>
-            ) : (
-              <Panel title="My Profile" subtitle="Update your display name and avatar">
-                {/* Avatar */}
-                <div className="mb-6 flex items-center gap-4">
-                  <div className="relative">
-                    {avatarPreview ? (
-                      <img src={avatarPreview} alt="Avatar preview" className="h-16 w-16 rounded-full object-cover ring-2 ring-border" />
-                    ) : (
-                      <div className="grid h-16 w-16 place-items-center rounded-full bg-primary/20 text-xl font-semibold text-primary">
-                        {profileUser
-                          ? ((profileForm.firstName?.[0] ?? '') + (profileForm.lastName?.[0] ?? '') || profileUser.email[0]).toUpperCase()
-                          : '?'}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-panel px-3 py-1.5 text-xs font-medium hover:bg-elevated">
-                      Upload photo
-                      <input type="file" accept="image/*" className="sr-only" onChange={handleAvatarChange} />
-                    </label>
-                    <p className="mt-1 text-[10px] text-muted-foreground">JPG, PNG or WebP · max 2 MB</p>
-                  </div>
-                </div>
-
-                {/* Read-only identity */}
-                <div className="mb-4 space-y-3">
-                  <div>
-                    <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Username / Email</p>
-                    <p className="rounded-md border border-border bg-elevated/40 px-3 py-2 text-xs text-muted-foreground font-mono">
-                      {profileUser?.email ?? '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Role</p>
-                    <p className="text-xs">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${ROLE_COLOR[profileUser?.role ?? ''] ?? 'bg-muted/40 text-muted-foreground'}`}>
-                        {profileUser?.role ?? '—'}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Editable name */}
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="First Name">
-                    <input
-                      value={profileForm.firstName}
-                      onChange={(e) => setProfileForm({ ...profileForm, firstName: e.target.value })}
-                      className="input"
-                      placeholder="Jane"
-                    />
-                  </Field>
-                  <Field label="Last Name">
-                    <input
-                      value={profileForm.lastName}
-                      onChange={(e) => setProfileForm({ ...profileForm, lastName: e.target.value })}
-                      className="input"
-                      placeholder="Smith"
-                    />
-                  </Field>
-                </div>
-
-                <div className="mt-5 flex items-center gap-3">
-                  <button
-                    onClick={saveProfile}
-                    disabled={profileSaving}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-50 hover:opacity-90"
-                  >
-                    {profileSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <Check className="h-3.5 w-3.5" /> Save changes
-                  </button>
-                  {profileSaved && (
-                    <span className="text-xs text-success">Changes saved.</span>
-                  )}
-                </div>
-              </Panel>
-            )}
-          </div>
+          <ProfileTab
+            profileError={profileError}
+            profileLoading={profileLoading}
+            profileUser={profileUser}
+            profileForm={profileForm}
+            setProfileForm={setProfileForm}
+            profileSaving={profileSaving}
+            profileSaved={profileSaved}
+            avatarPreview={avatarPreview}
+            saveProfile={saveProfile}
+            handleAvatarChange={handleAvatarChange}
+          />
         )}
 
         {/* ── OIDC / SSO ───────────────────────────────────────────────────── */}
@@ -1180,23 +917,7 @@ export default function SettingsPage() {
         )}
 
         {/* ── Discovery ─────────────────────────────────────────────────── */}
-        {tab === 'discovery' && (
-          <div className="space-y-4">
-            <Panel title="Discovery Agents" subtitle="Scan ranges, credentials, scheduling">
-              <div className="py-8 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Discovery is managed on the dedicated page.
-                </p>
-                <a
-                  href="/discovery"
-                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90"
-                >
-                  Open Discovery →
-                </a>
-              </div>
-            </Panel>
-          </div>
-        )}
+        {tab === 'discovery' && <DiscoveryTab />}
 
       </main>
 
@@ -1710,17 +1431,6 @@ export default function SettingsPage() {
 }
 
 // ─── TabLink ─────────────────────────────────────────────────────────────────
-
-function TabLink({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className="inline-flex items-center gap-0.5 text-[11px] text-primary hover:underline"
-    >
-      {label} <ChevronRight className="h-3 w-3" />
-    </button>
-  );
-}
 
 // ─── IntegrationCard ──────────────────────────────────────────────────────────
 
