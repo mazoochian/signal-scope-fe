@@ -162,12 +162,12 @@ export default async function OverviewPage() {
             </ul>
           </Panel>
 
-          <Panel title="Top Talkers" subtitle="NetFlow · last 5 min">
+          <Panel title="Top Devices by Throughput" subtitle="Current ingress + egress · live">
             <table className="w-full text-xs">
               <thead className="text-[10px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="text-left font-medium pb-2">Source</th>
-                  <th className="text-left font-medium pb-2">App</th>
+                  <th className="text-left font-medium pb-2">Device</th>
+                  <th className="text-left font-medium pb-2">Role</th>
                   <th className="text-right font-medium pb-2">Mbps</th>
                 </tr>
               </thead>
