@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { API_URL } from "./api";
+import { apiFetch } from "./api";
 
 export function usePoller<T>(path: string, intervalMs: number, initial: T) {
   const [data, setData] = useState<T>(initial);
@@ -9,12 +9,10 @@ export function usePoller<T>(path: string, intervalMs: number, initial: T) {
 
   useEffect(() => {
     mounted.current = true;
-    const url = `${API_URL}/api${path}`;
 
     const poll = () => {
-      fetch(url)
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d: T) => { if (mounted.current) setData(d); })
+      apiFetch<T>(path)
+        .then((d) => { if (mounted.current) setData(d); })
         .catch(() => {});
     };
 

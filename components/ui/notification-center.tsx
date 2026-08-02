@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Bell, X, Check, CheckCheck } from "lucide-react";
-import { API_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 type NotifLevel = "crit" | "maj" | "warn" | "info";
 
@@ -34,8 +34,7 @@ export function NotificationCenter() {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
-    fetch(`${API_URL}/api/notifications`)
-      .then((r) => r.json())
+    apiFetch<Notification[]>("/notifications")
       .then((data) => setNotifications(Array.isArray(data) ? data : []))
       .catch(() => {});
   }, []);
@@ -51,14 +50,14 @@ export function NotificationCenter() {
   }, [open]);
 
   function markRead(id: number) {
-    fetch(`${API_URL}/api/notifications/${id}/read`, { method: "PATCH" }).catch(() => {});
+    apiFetch(`/notifications/${id}/read`, { method: "PATCH" }).catch(() => {});
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
   }
 
   function markAllRead() {
-    fetch(`${API_URL}/api/notifications/mark-all-read`, { method: "POST" }).catch(() => {});
+    apiFetch("/notifications/mark-all-read", { method: "POST" }).catch(() => {});
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }
 
