@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, Filter, MoreHorizontal, Server, Router, Wifi, Shield, Loader2 } from 'lucide-react';
+import { Search, Filter, MoreHorizontal, Trash2, Server, Router, Wifi, Shield, Loader2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
@@ -53,13 +53,33 @@ export default function DevicesPage() {
   const [inventoryAssets, setInventoryAssets] = useState<AssetRow[] | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [inventoryLoaded, setInventoryLoaded] = useState(false);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchDevices = () =>
     fetch(`${API}/api/devices`, { credentials: 'include' })
       .then((r) => r.json())
-      .then(setDevicesData)
-      .finally(() => setDevicesLoading(false));
+      .then(setDevicesData);
+
+  useEffect(() => {
+    fetchDevices().finally(() => setDevicesLoading(false));
   }, []);
+
+  async function deleteDevice(id: number) {
+    setDeleteError(null);
+    try {
+      const res = await fetch(`${API}/api/devices/${id}`, { method: 'DELETE', credentials: 'include' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message ?? `Delete failed: ${res.status}`);
+      }
+      setDeleteId(null);
+      fetchDevices();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'Delete failed');
+    }
+  }
 
   useEffect(() => {
     if (tab === 'Inventory' && !inventoryLoaded) {
@@ -221,10 +241,26 @@ export default function DevicesPage() {
                                 color={r.status === 'down' ? 'var(--color-critical)' : 'var(--color-primary)'}
                               />
                             </td>
-                            <td className="px-2 py-2 text-right">
-                              <button className="grid h-6 w-6 place-items-center rounded hover:bg-elevated">
+                            <td className="relative px-2 py-2 text-right">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === r.id ? null : r.id); }}
+                                className="grid h-6 w-6 place-items-center rounded hover:bg-elevated"
+                              >
                                 <MoreHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
                               </button>
+                              {openMenuId === r.id && (
+                                <>
+                                  <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} />
+                                  <div className="absolute right-2 top-8 z-20 w-36 rounded-md border border-border bg-panel py-1 text-left shadow-xl">
+                                    <button
+                                      onClick={() => { setOpenMenuId(null); setDeleteId(r.id); }}
+                                      className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-critical hover:bg-elevated"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" /> Delete device
+                                    </button>
+                                  </div>
+                                </>
+                              )}
                             </td>
                           </tr>
                         );
@@ -237,6 +273,26 @@ export default function DevicesPage() {
           </>
         )}
       </main>
+
+      {deleteId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-sm rounded-xl border border-border bg-panel p-6 shadow-2xl">
+            <h2 className="mb-2 text-sm font-semibold">Delete Device</h2>
+            <p className="mb-3 text-xs text-muted-foreground">
+              This removes {allDevices.find((d) => d.id === deleteId)?.name ?? 'this device'} and its metrics
+              history. Related alerts, inventory, and topology records are kept but detached. This action cannot
+              be undone.
+            </p>
+            {deleteError && (
+              <div className="mb-3 rounded-md bg-critical/10 px-3 py-2 text-xs text-critical">{deleteError}</div>
+            )}
+            <div className="flex justify-end gap-2">
+              <button onClick={() => { setDeleteId(null); setDeleteError(null); }} className="h-8 rounded-md border border-border px-3 text-xs hover:bg-elevated">Cancel</button>
+              <button onClick={() => deleteDevice(deleteId)} className="h-8 rounded-md bg-critical px-3 text-xs text-white">Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
