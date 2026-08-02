@@ -13,11 +13,22 @@ export interface UserDto {
   isActive: boolean;
 }
 
-export interface OidcProviderDto {
+// Shape returned by the PUBLIC, unauthenticated `/oidc/providers` listing
+// (what the login page renders before anyone is signed in). Must never
+// include clientSecret/botToken — see AUDIT-REPORT.md C2.
+export interface PublicOidcProviderDto {
   id: number;
   name: string;
   providerType: string;
   isEnabled: boolean;
+  buttonText: string;
+  botUsername: string | null;
+}
+
+// Full record, secrets included. Only ever fetched from the authenticated
+// admin management view in Settings (oidc:write permission) — never from
+// the public login page.
+export interface OidcProviderDto extends PublicOidcProviderDto {
   clientId: string | null;
   clientSecret: string | null;
   discoveryUrl: string | null;
@@ -26,8 +37,6 @@ export interface OidcProviderDto {
   userinfoEndpoint: string | null;
   scopes: string;
   botToken: string | null;
-  botUsername: string | null;
-  buttonText: string;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -60,7 +69,7 @@ export async function getMe(): Promise<UserDto> {
   return res.json();
 }
 
-export async function getOidcProviders(): Promise<OidcProviderDto[]> {
+export async function getOidcProviders(): Promise<PublicOidcProviderDto[]> {
   const res = await fetch(`${API_URL}/api/oidc/providers`, { credentials: 'include' });
   if (!res.ok) return [];
   return res.json();

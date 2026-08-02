@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff, Cpu, Loader2 } from 'lucide-react';
 import { login, getOidcProviders } from '@/lib/auth-client';
-import type { OidcProviderDto } from '@/lib/auth-client';
+import type { PublicOidcProviderDto } from '@/lib/auth-client';
 import { API_URL } from '@/lib/api';
 
 declare global {
@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [providers, setProviders] = useState<OidcProviderDto[]>([]);
+  const [providers, setProviders] = useState<PublicOidcProviderDto[]>([]);
   const telegramRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
