@@ -117,6 +117,11 @@ const PROVIDER_HELP: Record<ProviderType, string> = {
 const GOOGLE_DISCOVERY = 'https://accounts.google.com/.well-known/openid-configuration';
 const SLACK_DISCOVERY  = 'https://slack.com/.well-known/openid-configuration';
 
+// The backend returns this literal string in place of any secret field
+// (SMTP password, bot tokens) that is currently set — never the real
+// plaintext value. See AUDIT-REPORT.md H4.
+const SECRET_SENTINEL = '********';
+
 const ROLES = ['superadmin', 'admin', 'operator', 'troubleshooter', 'viewer'] as const;
 const RESOURCE_TYPES = ['site', 'device', 'device_role', 'interface', 'all'] as const;
 const PERMISSIONS = ['read', 'write', 'admin'] as const;
@@ -653,10 +658,41 @@ export default function SettingsPage() {
     setTestResult(null);
     setTestEmail('');
     setIntegrationsError(null);
-    if (kind === 'email')    setEmailForm(emailConfig       ?? defaultEmailForm());
-    if (kind === 'telegram') setTelegramForm(telegramConfig ?? defaultTelegramForm());
-    if (kind === 'slack')    setSlackForm(slackConfig       ?? defaultSlackForm());
+    // Secret fields (SMTP password, bot tokens) come back from the API as the
+    // sentinel "********" when a secret is already set, never the real value.
+    // Don't pre-fill the input with that literal string as if it were
+    // editable real data — leave it blank; the placeholder communicates that
+    // a value is already set. See AUDIT-REPORT.md H4.
+    if (kind === 'email') {
+      const cfg = emailConfig ?? defaultEmailForm();
+      setEmailForm({ ...cfg, password: cfg.password === SECRET_SENTINEL ? '' : cfg.password });
+    }
+    if (kind === 'telegram') {
+      const cfg = telegramConfig ?? defaultTelegramForm();
+      setTelegramForm({ ...cfg, botToken: cfg.botToken === SECRET_SENTINEL ? '' : cfg.botToken });
+    }
+    if (kind === 'slack') {
+      const cfg = slackConfig ?? defaultSlackForm();
+      setSlackForm({ ...cfg, botToken: cfg.botToken === SECRET_SENTINEL ? '' : cfg.botToken });
+    }
     setEditingIntegration(kind);
+  }
+
+  // Builds the request body for save/test. A blank secret field means
+  // "leave the existing secret unchanged" (it was never shown to us in the
+  // first place), so it's omitted rather than sent as an empty string that
+  // would overwrite/clear a configured secret.
+  function buildIntegrationBody(kind: IntegrationKind): Record<string, unknown> {
+    if (kind === 'email') {
+      const { password, ...rest } = emailForm;
+      return password === '' ? rest : { ...rest, password };
+    }
+    if (kind === 'telegram') {
+      const { botToken, ...rest } = telegramForm;
+      return botToken === '' ? rest : { ...rest, botToken };
+    }
+    const { botToken, ...rest } = slackForm;
+    return botToken === '' ? rest : { ...rest, botToken };
   }
 
   async function saveIntegration() {
@@ -664,9 +700,7 @@ export default function SettingsPage() {
     setIntegrationSaving(true);
     setIntegrationsError(null);
     try {
-      const body = editingIntegration === 'email'    ? emailForm
-                 : editingIntegration === 'telegram' ? telegramForm
-                 : slackForm;
+      const body = buildIntegrationBody(editingIntegration);
       const saved = await apiCall(`/integrations/${editingIntegration}`, 'PUT', body);
       if (editingIntegration === 'email')    setEmailConfig(saved);
       if (editingIntegration === 'telegram') setTelegramConfig(saved);
@@ -685,8 +719,8 @@ export default function SettingsPage() {
     setTestResult(null);
     try {
       const body = editingIntegration === 'email'
-        ? { ...emailForm, testRecipient: testEmail || emailForm.username }
-        : editingIntegration === 'telegram' ? telegramForm : slackForm;
+        ? { ...buildIntegrationBody('email'), testRecipient: testEmail || emailForm.username }
+        : buildIntegrationBody(editingIntegration);
       await apiCall(`/integrations/${editingIntegration}/test`, 'POST', body);
       setTestResult({ ok: true, message: 'Test message sent successfully.' });
     } catch (e: any) {
@@ -1552,7 +1586,8 @@ export default function SettingsPage() {
                     <input type="email" value={emailForm.username} onChange={(e) => setEmailForm({ ...emailForm, username: e.target.value })} className="input" placeholder="alerts@example.com" />
                   </Field>
                   <Field label="Password">
-                    <input type="password" value={emailForm.password} onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })} className="input" />
+                    <input type="password" value={emailForm.password} onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })} className="input"
+                      placeholder={emailConfig?.password === SECRET_SENTINEL ? 'unchanged — enter a new value to replace' : ''} />
                   </Field>
                   <div className="grid grid-cols-2 gap-2">
                     <Field label="From Name">
@@ -1587,7 +1622,8 @@ export default function SettingsPage() {
                   <Field label="Bot Token (from @BotFather)">
                     <input type="password" value={telegramForm.botToken}
                       onChange={(e) => setTelegramForm({ ...telegramForm, botToken: e.target.value })}
-                      className="input" placeholder="123456789:AABBcc…" />
+                      className="input"
+                      placeholder={telegramConfig?.botToken === SECRET_SENTINEL ? 'unchanged — enter a new value to replace' : '123456789:AABBcc…'} />
                   </Field>
                   <Field label="Default Chat ID">
                     <input value={telegramForm.defaultChatId}
@@ -1618,7 +1654,8 @@ export default function SettingsPage() {
                   <Field label="Bot Token (xoxb-…)">
                     <input type="password" value={slackForm.botToken}
                       onChange={(e) => setSlackForm({ ...slackForm, botToken: e.target.value })}
-                      className="input" placeholder="xoxb-…" />
+                      className="input"
+                      placeholder={slackConfig?.botToken === SECRET_SENTINEL ? 'unchanged — enter a new value to replace' : 'xoxb-…'} />
                   </Field>
                   <Field label="Default Channel">
                     <input value={slackForm.defaultChannel}
