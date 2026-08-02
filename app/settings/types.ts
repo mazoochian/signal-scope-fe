@@ -9,7 +9,7 @@
 // Integrations were deliberately left in place for now.
 import { API_URL } from '@/lib/api';
 
-export type Tab = 'overview' | 'profile' | 'oidc' | 'users' | 'collectors' | 'integrations' | 'discovery';
+export type Tab = 'overview' | 'profile' | 'oidc' | 'users' | 'collectors' | 'integrations' | 'discovery' | 'permissions';
 
 export interface GroupDto {
   id: number; name: string; description: string | null; role: string; memberCount: number;
@@ -76,6 +76,7 @@ export const TABS: { key: Tab; label: string }[] = [
   { key: 'collectors',   label: 'Collectors'   },
   { key: 'integrations', label: 'Integrations' },
   { key: 'discovery',    label: 'Discovery'    },
+  { key: 'permissions',  label: 'Permissions'  },
 ];
 
 export const TAB_SUBTITLES: Record<Tab, string> = {
@@ -86,6 +87,7 @@ export const TAB_SUBTITLES: Record<Tab, string> = {
   collectors:   'Distributed polling agents and their health',
   integrations: 'Notifications, webhooks, ITSM connections',
   discovery:    'Network scanning, SNMP credentials, auto-discovery rules',
+  permissions:  'Role → resource → action matrix (read-only)',
 };
 
 export const PROVIDER_TYPES: { value: ProviderType; label: string }[] = [

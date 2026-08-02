@@ -21,6 +21,7 @@ import {
 } from '@/components/settings/shared';
 import { ProfileTab } from '@/components/settings/profile-tab';
 import { DiscoveryTab } from '@/components/settings/discovery-tab';
+import { PermissionsTab } from '@/components/settings/permissions-tab';
 import type {
   Tab, GroupDto, GroupMemberDto, GroupForm, ProviderType, AccessGrant,
   ProviderForm, UserForm, EmailIntegration, TelegramIntegration, SlackIntegration,
@@ -873,6 +874,8 @@ export default function SettingsPage() {
         )}
 
         {tab === 'collectors'  && <ComingSoon title="Collector Management" />}
+
+        {tab === 'permissions' && <PermissionsTab />}
 
         {/* ── Integrations ──────────────────────────────────────────────────── */}
         {tab === 'integrations' && (
