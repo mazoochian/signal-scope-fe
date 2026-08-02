@@ -11,9 +11,20 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const isUnauthorized = /\breturned 401\b/.test(error.message ?? "");
+
   useEffect(() => {
     console.error(error);
-  }, [error]);
+    // A forged/expired/garbage ss-token cookie can slip past middleware's
+    // best-effort check (see AUDIT-REPORT.md M5) and only get caught once
+    // an SSR data fetch hits the API and 401s. Redirect to /login instead of
+    // rendering this as a generic error.
+    if (isUnauthorized && typeof window !== "undefined") {
+      window.location.href = "/login";
+    }
+  }, [error, isUnauthorized]);
+
+  if (isUnauthorized) return null;
 
   const isDisconnected = error.message?.includes("BACKEND_UNAVAILABLE");
 
