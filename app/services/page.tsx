@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Sparkline } from '@/components/charts/sparkline';
-import { API_URL } from '@/lib/api';
+import { apiFetch, apiPost, apiPut, apiDelete } from '@/lib/api';
 import type { StatusKind } from '@/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -84,8 +84,7 @@ export default function ServicesPage() {
   const compliancePct = totalEnabled > 0 ? Math.round((met / totalEnabled) * 1000) / 10 : null;
 
   useEffect(() => {
-    fetch(`${API_URL}/api/services`, { credentials: 'include' })
-      .then((r) => r.json())
+    apiFetch<Service[]>('/services')
       .then(setServices)
       .catch(() => {})
       .finally(() => setServicesLoading(false));
@@ -96,8 +95,8 @@ export default function ServicesPage() {
     setSlaError(null);
     try {
       const [params, status] = await Promise.all([
-        fetch(`${API_URL}/api/sla/parameters`, { credentials: 'include' }).then((r) => r.json()),
-        fetch(`${API_URL}/api/sla/status`, { credentials: 'include' }).then((r) => r.json()),
+        apiFetch<SlaParameter[]>('/sla/parameters'),
+        apiFetch<SlaStatusItem[]>('/sla/status'),
       ]);
       setSlaParams(params ?? []);
       setSlaStatus(status ?? []);
@@ -130,16 +129,8 @@ export default function ServicesPage() {
         operator: form.operator, scope_type: form.scope_type,
         scope_value: form.scope_value || null, enabled: form.enabled,
       };
-      const url = editId !== null
-        ? `${API_URL}/api/sla/parameters/${editId}`
-        : `${API_URL}/api/sla/parameters`;
-      const res = await fetch(url, {
-        method: editId !== null ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Status ${res.status}`);
+      if (editId !== null) await apiPut(`/sla/parameters/${editId}`, body);
+      else await apiPost('/sla/parameters', body);
       setShowForm(false);
       loadSla();
     } catch (e: unknown) {
@@ -150,8 +141,14 @@ export default function ServicesPage() {
   }
 
   async function doDelete(id: number) {
-    const res = await fetch(`${API_URL}/api/sla/parameters/${id}`, { method: 'DELETE', credentials: 'include' });
-    if (res.ok) { setDeleteId(null); loadSla(); }
+    try {
+      await apiDelete(`/sla/parameters/${id}`);
+      setDeleteId(null);
+      loadSla();
+    } catch {
+      // Preserves the original silent-fail behavior on delete error —
+      // no error UI existed here before this conversion either.
+    }
   }
 
   function getStatusForParam(id: number): SlaStatusItem | undefined {
