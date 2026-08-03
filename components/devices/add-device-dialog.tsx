@@ -4,8 +4,7 @@ import { useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { apiPost } from "@/lib/api";
 
 const ROLES = ["Core SW", "Edge Rtr", "Agg Rtr", "Firewall", "Access SW", "WLC"];
 const SITES = ["HQ-NYC", "LAX", "SEA", "DCA", "FRA"];
@@ -55,12 +54,12 @@ export function AddDeviceDialog({ buttonClassName }: { buttonClassName?: string 
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/devices`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+      // Was a bare fetch() with no `credentials: 'include'` — since the
+      // API is on a different origin, the browser never sent the ss-token
+      // cookie, so this always 401'd. apiPost() (lib/api.ts) sets
+      // credentials automatically, same fix as the M1 audit finding
+      // applied to writes instead of polls.
+      await apiPost("/devices", form);
       setOpen(false);
       router.refresh();
     } catch (err) {
