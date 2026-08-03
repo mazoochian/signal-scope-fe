@@ -9,7 +9,7 @@ import {
 import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
-import { API_URL } from '@/lib/api';
+import { API_URL, apiFetch } from '@/lib/api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -434,9 +434,7 @@ export default function ReportsPage() {
     setViewLoading(true);
     try {
       const range = reportConfigs[def.id]?.range ?? '7d';
-      const res = await fetch(`${API_URL}/api/reports/data/${def.id}?range=${range}`, { credentials: 'include' });
-      if (!res.ok) throw new Error(`Status ${res.status}`);
-      setViewData(await res.json());
+      setViewData(await apiFetch<Record<string, unknown>>(`/reports/data/${def.id}?range=${range}`));
     } catch (e: unknown) {
       setViewError(e instanceof Error ? e.message : 'Failed to load report');
     } finally {
@@ -540,8 +538,7 @@ export default function ReportsPage() {
                   <button
                     onClick={async () => {
                       const range = cfg.range;
-                      const res = await fetch(`${API_URL}/api/reports/data/${def.id}?range=${range}`, { credentials: 'include' });
-                      const data = await res.json();
+                      const data = await apiFetch<Record<string, unknown>>(`/reports/data/${def.id}?range=${range}`);
                       await downloadPDF(def, data, range);
                     }}
                     className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-panel px-2.5 text-[11px] hover:bg-elevated">
@@ -550,8 +547,7 @@ export default function ReportsPage() {
                   {def.supportsExcel && (
                     <button
                       onClick={async () => {
-                        const res = await fetch(`${API_URL}/api/reports/data/${def.id}?range=${cfg.range}`, { credentials: 'include' });
-                        const data = await res.json();
+                        const data = await apiFetch<Record<string, unknown>>(`/reports/data/${def.id}?range=${cfg.range}`);
                         await downloadExcel(def, data);
                       }}
                       className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-panel px-2.5 text-[11px] hover:bg-elevated">

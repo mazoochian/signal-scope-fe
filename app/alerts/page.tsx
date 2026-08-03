@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Sparkline } from '@/components/charts/sparkline';
+import { apiFetch } from '@/lib/api';
 import type { StatusKind } from '@/types';
 
 interface Alert {
@@ -185,13 +186,8 @@ function getRunbook(rule: string) {
   return RUNBOOKS[prefix] ?? RUNBOOKS.DEFAULT;
 }
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
 async function patchAlert(id: string, action: 'acknowledge' | 'suppress') {
-  await fetch(`${API}/api/alerts/${encodeURIComponent(id)}/${action}`, {
-    method: 'PATCH',
-    credentials: 'include',
-  });
+  await apiFetch(`/alerts/${encodeURIComponent(id)}/${action}`, { method: 'PATCH' });
 }
 
 export default function AlertsPage() {
@@ -204,8 +200,7 @@ export default function AlertsPage() {
 
   const load = useCallback(() => {
     setLoading(true);
-    fetch(`${API}/api/alerts`, { credentials: 'include' })
-      .then((r) => r.json())
+    apiFetch<AlertsData>('/alerts')
       .then((d) => { setData(d); setSelected(new Set()); })
       .finally(() => setLoading(false));
   }, []);
