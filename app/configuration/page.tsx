@@ -6,7 +6,7 @@ import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
 import { StatusPill } from '@/components/ui/status-pill';
-import { API_URL } from '@/lib/api';
+import { apiFetch, apiPost } from '@/lib/api';
 import Link from 'next/link';
 
 interface DeviceSummary {
@@ -37,16 +37,6 @@ interface VersionEntry {
   notes: string | null;
 }
 
-async function apiCall<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}/api${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    credentials: 'include',
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) throw new Error(`${method} ${path} → ${res.status}`);
-  return res.json();
-}
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -71,7 +61,7 @@ export default function ConfigurationPage() {
   async function loadDevices(): Promise<DeviceSummary[]> {
     setLoadingDevices(true);
     try {
-      const list = await apiCall<DeviceSummary[]>('/configuration/devices');
+      const list = await apiFetch<DeviceSummary[]>('/configuration/devices');
       setDevices(list);
       return list;
     } finally {
@@ -85,8 +75,8 @@ export default function ConfigurationPage() {
     setLoadingConfig(true);
     try {
       const [cfg, hist] = await Promise.all([
-        apiCall<ConfigSnapshot>(`/configuration/devices/${dev.deviceId}/config`),
-        apiCall<VersionEntry[]>(`/configuration/devices/${dev.deviceId}/history`),
+        apiFetch<ConfigSnapshot>(`/configuration/devices/${dev.deviceId}/config`),
+        apiFetch<VersionEntry[]>(`/configuration/devices/${dev.deviceId}/history`),
       ]);
       setConfig(cfg);
       setVersions(hist);
@@ -108,7 +98,7 @@ export default function ConfigurationPage() {
     if (!selected) return;
     setLoadingConfig(true);
     try {
-      const cfg = await apiCall<ConfigSnapshot>(`/configuration/devices/${selected.deviceId}/config/${version}`);
+      const cfg = await apiFetch<ConfigSnapshot>(`/configuration/devices/${selected.deviceId}/config/${version}`);
       setConfig(cfg);
       setShowHistory(false);
     } finally {
@@ -120,13 +110,12 @@ export default function ConfigurationPage() {
     if (!selected) return;
     setSnapshotting(true);
     try {
-      const snap = await apiCall<ConfigSnapshot>(
+      const snap = await apiPost<ConfigSnapshot>(
         `/configuration/devices/${selected.deviceId}/snapshot`,
-        'POST',
         { committedBy: 'admin', notes: 'Manual snapshot' },
       );
       setConfig(snap);
-      const hist = await apiCall<VersionEntry[]>(`/configuration/devices/${selected.deviceId}/history`);
+      const hist = await apiFetch<VersionEntry[]>(`/configuration/devices/${selected.deviceId}/history`);
       setVersions(hist);
       loadDevices();
     } finally {
@@ -137,7 +126,7 @@ export default function ConfigurationPage() {
   async function backupAll() {
     setBackingUpAll(true);
     try {
-      await apiCall('/configuration/snapshot-all', 'POST');
+      await apiPost('/configuration/snapshot-all', undefined);
       const list = await loadDevices();
       if (selected) {
         const refreshed = list.find((d) => d.deviceId === selected.deviceId);

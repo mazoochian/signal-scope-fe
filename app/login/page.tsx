@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff, Cpu, Loader2 } from 'lucide-react';
 import { login, getOidcProviders } from '@/lib/auth-client';
 import type { PublicOidcProviderDto } from '@/lib/auth-client';
-import { API_URL } from '@/lib/api';
+import { API_URL, apiPost } from '@/lib/api';
 
 declare global {
   interface Window {
@@ -35,13 +35,7 @@ export default function LoginPage() {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`${API_URL}/api/auth/telegram/${p.id}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify(data),
-        });
-        if (!res.ok) throw new Error('Telegram login failed');
+        await apiPost(`/auth/telegram/${p.id}`, data);
         window.location.href = '/';
       } catch (e: any) {
         setError(e.message);
