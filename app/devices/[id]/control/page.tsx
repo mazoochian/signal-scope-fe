@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { StatusPill } from '@/components/ui/status-pill';
-import { API_URL } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { getMe } from '@/lib/auth-client';
 import { deviceControlAccess } from '@/lib/device-control-client';
 import { ConnectionSetup } from '@/components/devices/device-control/connection-setup';
@@ -18,12 +18,6 @@ import type { StatusKind } from '@/types/index';
 
 interface DeviceSummary {
   id: number; name: string; ip: string; vendor: string; model: string; status: StatusKind;
-}
-
-async function apiFetch<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}/api${path}`, { credentials: 'include' });
-  if (!res.ok) throw new Error(`${path} → ${res.status}`);
-  return res.json();
 }
 
 export default function DeviceControlPage() {

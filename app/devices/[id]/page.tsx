@@ -12,7 +12,7 @@ import { TopBar } from '@/components/layout/top-bar';
 import { Panel } from '@/components/ui/panel';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Sparkline } from '@/components/charts/sparkline';
-import { API_URL } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import type { StatusKind } from '@/types/index';
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -34,12 +34,6 @@ interface DeviceHistory {
   id: string; role: string; status: string; site: string;
   cpu: number[]; mem: number[]; ingressGbps: number[]; egressGbps: number[];
   latencyMs: number[]; timestamps: number[];
-}
-
-async function apiFetch<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}/api${path}`, { credentials: 'include' });
-  if (!res.ok) throw new Error(`${path} → ${res.status}`);
-  return res.json();
 }
 
 function MetricCard({ label, value, unit, icon: Icon, color }: {
