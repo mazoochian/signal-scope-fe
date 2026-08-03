@@ -7,9 +7,8 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
 import { StatusPill } from '@/components/ui/status-pill';
 import { MiniBars } from '@/components/charts/mini-bars';
+import { apiFetch } from '@/lib/api';
 import type { StatusKind } from '@/types';
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 interface IfaceRow {
   id: number; name: string; desc: string; description: string;
@@ -80,8 +79,7 @@ export default function InterfacesPage() {
     setLoading(true);
     const params = new URLSearchParams();
     if (search.trim()) params.set('q', search.trim());
-    fetch(`${API}/api/interfaces?${params}`, { credentials: 'include' })
-      .then((r) => r.json())
+    apiFetch<InterfacesData>(`/interfaces?${params}`)
       .then(setData)
       .finally(() => setLoading(false));
   }, []);

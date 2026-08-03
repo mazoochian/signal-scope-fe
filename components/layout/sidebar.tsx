@@ -22,7 +22,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { getMe, logout } from "@/lib/auth-client";
 import type { UserDto } from "@/lib/auth-client";
-import { API_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 interface NavItem {
   href: string;
@@ -91,8 +91,7 @@ export function Sidebar() {
 
   useEffect(() => {
     const refresh = () =>
-      fetch(`${API_URL}/api/alerts/stats`, { credentials: 'include' })
-        .then((r) => r.json())
+      apiFetch<{ open?: number }>('/alerts/stats')
         .then((d) => setOpenAlerts(d.open ?? 0))
         .catch(() => {});
     refresh();

@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { Panel } from '@/components/ui/panel';
+import { apiFetch } from '@/lib/api';
 
 interface AssetRow {
   sn: string; host: string; model: string; vendor: string;
@@ -15,8 +16,6 @@ interface AssetRow {
 interface SummaryItem { label: string; value: string; tone: string }
 
 interface InventoryData { assets: AssetRow[]; summary: SummaryItem[] }
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 function matchesFilter(a: AssetRow, label: string): boolean {
   const now = new Date();
@@ -45,8 +44,7 @@ export default function InventoryPage() {
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API}/api/inventory`, { credentials: 'include' })
-      .then((r) => r.json())
+    apiFetch<InventoryData>('/inventory')
       .then(setData)
       .finally(() => setLoading(false));
   }, []);
